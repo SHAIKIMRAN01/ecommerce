@@ -1,5 +1,3 @@
-console.log("auth.js loaded");
-
 const express = require("express");
 const bcrypt = require("bcrypt");
 const router = express.Router();
@@ -9,30 +7,41 @@ const authDB = require("../config/auth-db");
    SIGNUP
 ====================== */
 router.post("/signup", async (req, res) => {
-  const { name, email, phone, password } = req.body;
+  const { name, email, phone, password } = req.body || {};
 
   if (!name || !email || !phone || !password) {
-    return res.status(400).json({ success: false });
+    return res.status(400).json({ success: false, message: "All fields are required" });
+  }
+
+  if (String(password).length < 6) {
+    return res.status(400).json({ success: false, message: "Password must be at least 6 characters" });
   }
 
   try {
-    const hash = await bcrypt.hash(password, 10);
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const hash = await bcrypt.hash(String(password), 10);
 
     authDB.query(
       `INSERT INTO users (name, email, phone, password_hash, role)
        VALUES (?, ?, ?, ?, 'user')`,
-      [name, email, phone, hash],
-      err => {
+      [String(name).trim(), normalizedEmail, String(phone).trim(), hash],
+      (err, result) => {
         if (err) {
-          console.error(err);
-          return res.json({ success: false });
+          if (err.code === "ER_DUP_ENTRY") {
+            return res.status(409).json({ success: false, message: "Email already registered" });
+          }
+          console.error("SIGNUP ERROR:", err);
+          return res.status(500).json({ success: false, message: "Signup failed" });
         }
-        res.json({ success: true });
+        return res.status(201).json({
+          success: true,
+          user_id: result && result.insertId ? result.insertId : undefined,
+        });
       }
     );
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ success: false });
+    console.error("SIGNUP ERROR:", err);
+    return res.status(500).json({ success: false, message: "Server error" });
   }
 });
 
@@ -40,44 +49,85 @@ router.post("/signup", async (req, res) => {
    LOGIN (ROLE CHECK)
 ====================== */
 router.post("/login", (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
+
+  if (!email || !password) {
+    return res.status(400).json({ success: false, message: "Email and password are required" });
+  }
+
+  const normalizedEmail = String(email).trim().toLowerCase();
 
   authDB.query(
-    `SELECT user_id, password_hash, role
+    `SELECT user_id, name, email, password_hash, role
      FROM users
      WHERE email = ?`,
-    [email],
+    [normalizedEmail],
     async (err, rows) => {
-      if (err || rows.length === 0) {
-        return res.json({ success: false });
+      if (err) {
+        console.error("LOGIN DB ERROR:", err);
+        return res.status(500).json({ success: false, message: "Server error" });
+      }
+
+      if (!rows || rows.length === 0) {
+        return res.status(401).json({ success: false, message: "Invalid email or password" });
       }
 
       const user = rows[0];
 
-      const ok = await bcrypt.compare(password, user.password_hash);
+      const ok = await bcrypt.compare(String(password), user.password_hash);
       if (!ok) {
-        return res.json({ success: false });
+        return res.status(401).json({ success: false, message: "Invalid email or password" });
       }
 
-      /* ✅ SAVE SESSION */
       req.session.user_id = user.user_id;
       req.session.role = user.role;
 
-      /* ✅ ROLE BASED REDIRECT */
-      if (user.role === "admin") {
-        return res.json({
-          success: true,
-          redirect: "/admin/dashboard.html"
-        });
-      }
-
-      /* NORMAL USER */
-      res.json({
+      const redirect = user.role === "admin" ? "/admin/dashboard.html" : "/home.html";
+      return res.json({
         success: true,
-        redirect: "/home.html"
+        role: user.role,
+        redirect,
       });
     }
   );
+});
+
+/* ======================
+   FORGOT PASSWORD (RESET BY EMAIL)
+====================== */
+router.post("/forgot-password", async (req, res) => {
+  const { email, newPassword } = req.body || {};
+
+  if (!email || !newPassword) {
+    return res.status(400).json({ success: false, message: "Email and new password are required" });
+  }
+
+  if (String(newPassword).length < 6) {
+    return res.status(400).json({ success: false, message: "Password must be at least 6 characters" });
+  }
+
+  try {
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const hash = await bcrypt.hash(String(newPassword), 10);
+
+    authDB.query(
+      "UPDATE users SET password_hash = ? WHERE email = ?",
+      [hash, normalizedEmail],
+      (err, result) => {
+        if (err) {
+          console.error("FORGOT PASSWORD ERROR:", err);
+          return res.status(500).json({ success: false, message: "Server error" });
+        }
+        if (!result || result.affectedRows === 0) {
+          return res.status(404).json({ success: false, message: "No account found with that email" });
+        }
+        return res.json({ success: true, message: "Password updated successfully" });
+      }
+    );
+  } catch (err) {
+    console.error("FORGOT PASSWORD ERROR:", err);
+    return res.status(500).json({ success: false, message: "Server error" });
+  }
 });
 
 /* ======================
@@ -85,6 +135,7 @@ router.post("/login", (req, res) => {
 ====================== */
 router.post("/logout", (req, res) => {
   req.session.destroy(() => {
+    res.clearCookie("fsd2.sid");
     res.json({ success: true });
   });
 });
@@ -94,9 +145,9 @@ router.post("/logout", (req, res) => {
 ====================== */
 router.get("/check", (req, res) => {
   res.json({
-    loggedIn: !!req.session.user_id,
-    user_id: req.session.user_id || null,
-    role: req.session.role || null
+    loggedIn: !!(req.session && req.session.user_id),
+    user_id: (req.session && req.session.user_id) || null,
+    role: (req.session && req.session.role) || null,
   });
 });
 

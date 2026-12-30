@@ -1,0 +1,12 @@
+node_modules
+npm-debug.log
+.git
+.gitignore
+.github
+.env
+*.pptx
+tests
+start.bat
+start.ps1
+start.sh
+README.md

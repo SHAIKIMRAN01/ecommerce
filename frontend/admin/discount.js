@@ -42,9 +42,11 @@ applyBtn.onclick = async () => {
   });
 
   const data = await res.json();
-  if (data.success) {
+  if (res.ok && data.success) {
     alert("Discount applied");
     location.reload();
+  } else {
+    alert(data.message || "Failed to apply discount");
   }
 };
 

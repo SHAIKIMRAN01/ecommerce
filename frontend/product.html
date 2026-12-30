@@ -369,16 +369,23 @@
         body: JSON.stringify({ product_id: product.product_id })
       });
 
+      if (res.status === 401) {
+        alert("Please login first");
+        window.location.href = "/login.html";
+        return;
+      }
+
       const data = await res.json();
 
       if (data.needAddress) {
+        localStorage.removeItem("checkout_mode");
         localStorage.setItem("pending_product_id", product.product_id);
         window.location.href = "/address.html";
         return;
       }
 
       if (!data.success) {
-        alert("Order failed");
+        alert(data.message || "Order failed");
         return;
       }
 

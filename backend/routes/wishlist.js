@@ -6,11 +6,17 @@ const sessionAuth = require("../middleware/sessionAuth");
 /* ADD / UPDATE WISHLIST ITEM */
 router.post("/wishlist/add", sessionAuth, (req, res) => {
   const userId = req.session.user_id;
-  const { product_id, target_price = null, remind_month = null } = req.body;
+  const { product_id, target_price = null, remind_month = null } = req.body || {};
+  const productId = Number(product_id);
 
-  if (!product_id) {
-    return res.json({ success: false });
+  if (!Number.isInteger(productId) || productId <= 0) {
+    return res.status(400).json({ success: false, message: "Invalid product_id" });
   }
+
+  const parsedTarget =
+    target_price !== null && target_price !== "" ? Number(target_price) : null;
+  const parsedMonth =
+    remind_month !== null && remind_month !== "" ? Number(remind_month) : null;
 
   const sql = `
     INSERT INTO wishlist_items (user_id, product_id, target_price, remind_month)
@@ -20,42 +26,44 @@ router.post("/wishlist/add", sessionAuth, (req, res) => {
       remind_month = VALUES(remind_month)
   `;
 
-  shopDB.query(
-    sql,
-    [userId, product_id, target_price, remind_month],
-    (err) => {
-      if (err) {
-        console.error("WISHLIST ADD ERROR:", err);
-        return res.json({ success: false });
-      }
-      res.json({ success: true });
+  shopDB.query(sql, [userId, productId, parsedTarget, parsedMonth], (err) => {
+    if (err) {
+      console.error("WISHLIST ADD ERROR:", err);
+      return res.status(500).json({ success: false });
     }
-  );
+    res.json({ success: true });
+  });
 });
 
 /* GET USER WISHLIST */
 router.get("/wishlist", sessionAuth, (req, res) => {
   const userId = req.session.user_id;
+  const currentMonth = new Date().getMonth() + 1;
 
   shopDB.query(
     `
-    SELECT 
+    SELECT
       p.product_id AS id,
       p.name,
       p.price,
       p.image,
       w.target_price,
       w.remind_month,
-      w.alert_type
+      CASE
+        WHEN w.alert_type IS NOT NULL THEN w.alert_type
+        WHEN w.target_price IS NOT NULL AND p.price <= w.target_price THEN 'PRICE_DROP'
+        WHEN w.remind_month = ? THEN 'REMINDER'
+        ELSE NULL
+      END AS alert_type
     FROM wishlist_items w
     JOIN products p ON w.product_id = p.product_id
     WHERE w.user_id = ?
     `,
-    [userId],
+    [currentMonth, userId],
     (err, rows) => {
       if (err) {
         console.error("WISHLIST FETCH ERROR:", err);
-        return res.json([]);
+        return res.status(500).json([]);
       }
       res.json(rows || []);
     }
@@ -65,19 +73,19 @@ router.get("/wishlist", sessionAuth, (req, res) => {
 /* REMOVE WISHLIST ITEM */
 router.post("/wishlist/remove", sessionAuth, (req, res) => {
   const userId = req.session.user_id;
-  const { product_id } = req.body;
+  const productId = Number(req.body && req.body.product_id);
 
-  if (!product_id) {
-    return res.json({ success: false });
+  if (!Number.isInteger(productId) || productId <= 0) {
+    return res.status(400).json({ success: false, message: "Invalid product_id" });
   }
 
   shopDB.query(
     `DELETE FROM wishlist_items WHERE user_id = ? AND product_id = ?`,
-    [userId, product_id],
+    [userId, productId],
     (err) => {
       if (err) {
         console.error("WISHLIST REMOVE ERROR:", err);
-        return res.json({ success: false });
+        return res.status(500).json({ success: false });
       }
       res.json({ success: true });
     }
@@ -94,7 +102,7 @@ router.post("/wishlist/alerts/seen", sessionAuth, (req, res) => {
     (err) => {
       if (err) {
         console.error("WISHLIST ALERT CLEAR ERROR:", err);
-        return res.json({ success: false });
+        return res.status(500).json({ success: false });
       }
       res.json({ success: true });
     }

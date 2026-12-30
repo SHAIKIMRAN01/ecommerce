@@ -2,224 +2,208 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Your Wishlist</title>
-  <link rel="stylesheet" href="style.css">
-
+  <title>Your Wishlist | Trendy Finds</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <style>
-    .wishlist-container {
-      max-width: 900px;
-      margin: 100px auto;
+    body {
+      background: radial-gradient(circle at top, #0a2a1a, #030d07);
+      font-family: Arial, Helvetica, sans-serif;
+      color: #d6ffe6;
+      margin: 0;
     }
-
+    .header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 70px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 30px;
+      background: rgba(5, 25, 15, 0.75);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(0, 255, 150, 0.3);
+      z-index: 1000;
+    }
+    .logo { font-size: 20px; font-weight: bold; color: #8affb0; display: flex; align-items: center; gap: 10px; }
+    .back-btn { cursor: pointer; font-size: 22px; color: #00ff88; }
+    .header-icons { display: flex; gap: 20px; }
+    .header-icons span { font-size: 24px; cursor: pointer; color: #00ff88; }
+    .wishlist-container { max-width: 900px; margin: 110px auto 60px; padding: 20px; }
+    .wishlist-container h2 { color: #8affb0; text-align: center; }
     .wishlist-item {
-      display: flex;
-      gap: 20px;
-      background: white;
-      padding: 15px;
-      margin-bottom: 20px;
-      border-radius: 8px;
-      align-items: center;
+      display: flex; gap: 20px; padding: 18px; margin-bottom: 20px;
+      align-items: center; border-radius: 14px;
+      background: rgba(10, 40, 25, 0.55);
+      border: 1px solid rgba(0, 255, 150, 0.25);
     }
-
-    .wishlist-item img {
-      width: 100px;
-      border-radius: 6px;
+    .wishlist-item img { width: 100px; height: 100px; object-fit: cover; border-radius: 10px; }
+    .wishlist-info { flex: 1; }
+    .wishlist-info h4 { margin: 0; color: #a8ffd4; }
+    .price-value { font-weight: bold; color: #6bffb0; }
+    .alert { color: #00ff88; font-weight: bold; margin: 6px 0; }
+    .controls { margin-top: 10px; }
+    .controls label { font-size: 14px; display: block; margin-top: 6px; color: #c4ffe1; }
+    input[type="range"] { width: 100%; accent-color: #00ff88; }
+    input[type="month"] {
+      background: #0f2e1e; border: 1px solid #00ff88; color: #b8ffd9;
+      padding: 4px; border-radius: 6px; margin-top: 4px;
     }
-
-    .wishlist-info {
-      flex: 1;
-    }
-
-    .controls {
-      margin-top: 10px;
-    }
-
-    .controls label {
-      font-size: 14px;
-      display: block;
-      margin-top: 6px;
-    }
-
-    .price-value {
-      font-weight: bold;
-    }
-
-    .alert {
-      color: red;
-      font-weight: bold;
-      margin-top: 6px;
-    }
-
-    .icon-btn {
-      font-size: 22px;
-      cursor: pointer;
-      margin-left: 12px;
-    }
-
-    .remove-btn {
-      background: red;
-      color: white;
-      border: none;
-      padding: 6px 10px;
-      cursor: pointer;
-      border-radius: 4px;
-      margin-left: 10px;
-    }
-
     .save-btn {
-      margin-top: 8px;
-      padding: 6px 12px;
-      background: black;
-      color: white;
-      border: none;
-      cursor: pointer;
-      border-radius: 4px;
+      margin-top: 8px; padding: 7px 14px; background: #00ff88;
+      color: #022b1a; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;
     }
+    .icon-btn { font-size: 24px; cursor: pointer; color: #00ff88; }
+    .remove-btn {
+      background: #ff3c3c; color: white; border: none;
+      padding: 8px 12px; cursor: pointer; border-radius: 6px;
+    }
+    .empty-msg { text-align: center; padding: 40px 0; font-size: 18px; }
   </style>
 </head>
-
 <body>
 
+<div class="header">
+  <div class="logo">
+    <span class="back-btn" onclick="location.href='/home.html'">⬅</span>
+    Trendy Finds
+  </div>
+  <div class="header-icons">
+    <span onclick="location.href='/cart.html'" title="Cart">🛒</span>
+    <span onclick="location.href='/orders.html'" title="Orders">📦</span>
+  </div>
+</div>
+
 <div class="wishlist-container">
-  <h2>Your Wishlist</h2>
+  <h2>💚 Your Wishlist</h2>
   <div id="wishlistItems"></div>
 </div>
 
 <script>
-/* ================= MARK ALERTS AS SEEN ================= */
-fetch("/wishlist/alerts/seen", {
-  method: "POST",
-  credentials: "include"
-});
-
-/* ================= LOAD WISHLIST ================= */
-async function loadWishlist() {
-  const res = await fetch("/wishlist", { credentials: "include" });
-  const items = await res.json();
-  const container = document.getElementById("wishlistItems");
-
-  container.innerHTML = "";
-
-  if (items.length === 0) {
-    container.innerHTML = "<p>Your wishlist is empty</p>";
-    return;
+  function getMonthValue(monthNumber) {
+    const year = new Date().getFullYear();
+    return `${year}-${String(monthNumber).padStart(2, "0")}`;
   }
 
-  items.forEach(item => {
-    let alertMsg = "";
-
-    if (item.alert_type === "PRICE_DROP") {
-      alertMsg = "<div class='alert'>🔥 Price dropped below your target</div>";
-    } else if (item.alert_type === "REMINDER") {
-      alertMsg = "<div class='alert'>⏰ Reminder for this month</div>";
+  async function loadWishlist() {
+    const res = await fetch("/wishlist", { credentials: "include" });
+    if (res.status === 401) {
+      alert("Please log in to view your wishlist.");
+      location.href = "/login.html";
+      return;
     }
 
-    container.innerHTML += `
-      <div class="wishlist-item">
-        <img src="/images/${item.image}">
+    const items = await res.json();
+    const container = document.getElementById("wishlistItems");
+    container.innerHTML = "";
+
+    if (!items.length) {
+      container.innerHTML = '<p class="empty-msg">Your wishlist is empty. <a href="/home.html" style="color:#00ff88;">Explore products</a></p>';
+      return;
+    }
+
+    let hadAlerts = false;
+
+    items.forEach((item) => {
+      let alertMsg = "";
+      if (item.alert_type === "PRICE_DROP") {
+        hadAlerts = true;
+        alertMsg = "<div class='alert'>🔥 Price dropped to or below your target!</div>";
+      } else if (item.alert_type === "REMINDER") {
+        hadAlerts = true;
+        alertMsg = "<div class='alert'>⏰ Reminder for this month!</div>";
+      }
+
+      const row = document.createElement("div");
+      row.className = "wishlist-item";
+      row.innerHTML = `
+        <img src="/images/${item.image}" alt="${item.name}">
         <div class="wishlist-info">
           <h4>${item.name}</h4>
           <p>Current price: ₹${item.price}</p>
-
           ${alertMsg}
-
           <div class="controls">
             <label>
-              Target Price:
-              <span class="price-value" id="priceVal-${item.id}">
-                ${item.target_price ?? item.price}
-              </span>
+              Target Price: ₹<span class="price-value" id="priceVal-${item.id}">${item.target_price ?? item.price}</span>
             </label>
-
             <input
               type="range"
               min="1"
-              max="${item.price * 2}"
+              max="${Math.max(Number(item.price) * 2, 100)}"
               value="${item.target_price ?? item.price}"
-              oninput="updatePriceLabel(${item.id}, this.value)"
               id="price-${item.id}"
             >
-
             <label>Reminder Month:</label>
             <input
               type="month"
               id="month-${item.id}"
-              value="${item.remind_month ? getMonthValue(item.remind_month) : ''}"
+              value="${item.remind_month ? getMonthValue(item.remind_month) : ""}"
             >
-
-            <button class="save-btn" onclick="saveConditions(${item.id})">
-              Save Conditions
-            </button>
+            <button class="save-btn">Save Conditions</button>
           </div>
         </div>
+        <span class="icon-btn" title="Add to Cart">🛒</span>
+        <button class="remove-btn" title="Remove">❌</button>
+      `;
 
-        <!-- ADD TO CART -->
-        <span class="icon-btn" title="Add to Cart" onclick="addToCart(${item.id})">🛒</span>
+      const slider = row.querySelector(`#price-${item.id}`);
+      slider.oninput = () => {
+        row.querySelector(`#priceVal-${item.id}`).innerText = slider.value;
+      };
+      row.querySelector(".save-btn").onclick = () => saveConditions(item.id);
+      row.querySelector(".icon-btn").onclick = () => addToCart(item.id);
+      row.querySelector(".remove-btn").onclick = () => removeItem(item.id);
+      container.appendChild(row);
+    });
 
-        <!-- REMOVE -->
-        <button class="remove-btn" onclick="removeItem(${item.id})">❌</button>
-      </div>
-    `;
-  });
-}
+    // Clear stored alerts only AFTER displaying them
+    if (hadAlerts) {
+      fetch("/wishlist/alerts/seen", { method: "POST", credentials: "include" }).catch(() => {});
+    }
+  }
 
-/* ================= HELPERS ================= */
-function updatePriceLabel(id, val) {
-  document.getElementById(`priceVal-${id}`).innerText = val;
-}
+  async function saveConditions(productId) {
+    const price = document.getElementById(`price-${productId}`).value;
+    const monthInput = document.getElementById(`month-${productId}`).value;
+    const remindMonth = monthInput ? parseInt(monthInput.split("-")[1], 10) : null;
 
-function getMonthValue(monthNumber) {
-  const year = new Date().getFullYear();
-  return `${year}-${String(monthNumber).padStart(2, "0")}`;
-}
+    const res = await fetch("/wishlist/add", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        product_id: productId,
+        target_price: price,
+        remind_month: remindMonth,
+      }),
+    });
 
-/* ================= SAVE CONDITIONS ================= */
-async function saveConditions(productId) {
-  const price = document.getElementById(`price-${productId}`).value;
-  const monthInput = document.getElementById(`month-${productId}`).value;
-  const remindMonth = monthInput ? parseInt(monthInput.split("-")[1]) : null;
+    if (res.ok) {
+      alert("Conditions saved");
+      loadWishlist();
+    } else {
+      alert("Failed to save conditions");
+    }
+  }
 
-  await fetch("/wishlist/add", {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      product_id: productId,
-      target_price: price,
-      remind_month: remindMonth
-    })
-  });
+  async function addToCart(productId) {
+    const res = await fetch("/cart/add", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ product_id: productId }),
+    });
+    if (res.ok) alert("Added to cart");
+  }
 
-  alert("Conditions saved");
+  async function removeItem(productId) {
+    await fetch("/wishlist/remove", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ product_id: productId }),
+    });
+    loadWishlist();
+  }
+
   loadWishlist();
-}
-
-/* ================= ADD TO CART ================= */
-async function addToCart(productId) {
-  await fetch("/cart/add", {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ product_id: productId })
-  });
-
-  alert("Added to cart");
-}
-
-/* ================= REMOVE ================= */
-async function removeItem(productId) {
-  await fetch("/wishlist/remove", {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ product_id: productId })
-  });
-
-  loadWishlist();
-}
-
-/* ================= INIT ================= */
-loadWishlist();
 </script>
 
 </body>

@@ -1,18 +1,25 @@
-const BASE_URL = "http://localhost:4000";
+const BASE_URL = "";
 
 export async function apiFetch(path, options = {}) {
   try {
     const res = await fetch(BASE_URL + path, {
-      credentials: "include",               // 🔑 REQUIRED FOR SESSION
+      credentials: "include",
       headers: {
         "Content-Type": "application/json",
-        ...(options.headers || {})
+        ...(options.headers || {}),
       },
-      ...options
+      ...options,
     });
 
     if (!res.ok) {
-      throw new Error("API error: " + res.status);
+      let message = "API error: " + res.status;
+      try {
+        const body = await res.json();
+        if (body && body.message) message = body.message;
+      } catch (_) {}
+      const err = new Error(message);
+      err.status = res.status;
+      throw err;
     }
 
     return await res.json();
