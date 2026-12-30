@@ -9,9 +9,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const loginBtn = document.getElementById("loginBtn");
   const msg = document.getElementById("loginMsg");
 
-  /* =====================
-     EYE TRACKING
-  ===================== */
   emailInput.addEventListener("focus", () => {
     document.addEventListener("mousemove", trackEyes);
   });
@@ -28,9 +25,6 @@ document.addEventListener("DOMContentLoaded", () => {
     face.style.setProperty("--rotate-head", `${rotate}deg`);
   }
 
-  /* =====================
-     PASSWORD FOCUS
-  ===================== */
   passwordInput.addEventListener("focus", () => {
     eyes.classList.add("closed");
     face.style.setProperty("--rotate-head", "0deg");
@@ -42,27 +36,21 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  /* =====================
-     SHOW / HIDE PASSWORD
-  ===================== */
   toggleBtn.addEventListener("click", () => {
     if (passwordInput.type === "password") {
       passwordInput.type = "text";
-      toggleBtn.textContent = "hide";
+      toggleBtn.innerHTML = '<i class="fas fa-eye-slash"></i>';
       eyes.classList.remove("closed");
     } else {
       passwordInput.type = "password";
-      toggleBtn.textContent = "show";
+      toggleBtn.innerHTML = '<i class="fas fa-eye"></i>';
       eyes.classList.add("closed");
     }
   });
 
-  /* =====================
-     LOGIN
-  ===================== */
-  loginBtn.addEventListener("click", async () => {
+  async function doLogin() {
     const email = emailInput.value.trim();
-    const password = passwordInput.value.trim();
+    const password = passwordInput.value;
 
     if (!email || !password) {
       msg.textContent = "All fields required";
@@ -74,25 +62,31 @@ document.addEventListener("DOMContentLoaded", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify({ email, password }),
       });
 
       const data = await res.json();
 
       if (!data.success) {
-        msg.textContent = "Invalid email or password";
+        msg.textContent = data.message || "Invalid email or password";
         return;
       }
 
-      /* 🐻 BLINK LEFT EYE ON SUCCESS */
-      leftEye.classList.add("blink");
+      if (leftEye) leftEye.classList.add("blink");
       setTimeout(() => {
         window.location.href = data.redirect;
-      }, 400);
-
+      }, 300);
     } catch (err) {
       console.error(err);
       msg.textContent = "Server error";
     }
+  }
+
+  loginBtn.addEventListener("click", doLogin);
+  passwordInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") doLogin();
+  });
+  emailInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") passwordInput.focus();
   });
 });

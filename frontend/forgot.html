@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Reset Password | Trendy Finds</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/meyer-reset/2.0/reset.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.2/css/all.min.css" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/auth.css" />
+</head>
+<body class="auth-page">
+  <div class="floating-orb"></div>
+  <div class="floating-orb"></div>
+
+  <div class="container">
+    <h3 style="text-align: center; color: white; margin-bottom: 30px;">—— Trendy Finds ——</h3>
+    <div class="tengah">
+      <div class="login">
+        <p style="text-align:center; margin-bottom: 16px;">Reset Your Password</p>
+
+        <label>
+          <i class="fas fa-envelope"></i>
+          <input id="email" type="email" placeholder="Registered Email" required />
+        </label>
+
+        <label>
+          <i class="fas fa-lock"></i>
+          <input id="newPassword" type="password" placeholder="New Password (min 6 chars)" required />
+        </label>
+
+        <button type="button" class="login-button" id="resetBtn">
+          <span class="btn-text">Update Password</span>
+        </button>
+
+        <p><a href="/login.html" class="footer-link">Back to Login</a></p>
+        <p id="resetMsg" class="login-msg"></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById("resetBtn").addEventListener("click", async () => {
+      const email = document.getElementById("email").value.trim();
+      const newPassword = document.getElementById("newPassword").value;
+      const msg = document.getElementById("resetMsg");
+
+      if (!email || !newPassword) {
+        msg.textContent = "Email and new password are required";
+        return;
+      }
+
+      try {
+        const res = await fetch("/forgot-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, newPassword }),
+        });
+        const data = await res.json();
+        msg.textContent = data.message || (data.success ? "Password updated" : "Reset failed");
+        if (data.success) {
+          setTimeout(() => { window.location.href = "/login.html"; }, 1200);
+        }
+      } catch (err) {
+        msg.textContent = "Server error";
+      }
+    });
+  </script>
+</body>
+</html>

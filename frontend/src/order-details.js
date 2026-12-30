@@ -1,9 +1,3 @@
-console.log("order-details.js loaded");
-
-/* ===============================
-   GLOBALS
-================================ */
-
 const menuIcon = document.querySelector(".menu-icon");
 const sidebar = document.querySelector(".sidebar");
 const cartBtn = document.getElementById("cartBtn");
@@ -13,37 +7,32 @@ const cancelMsg = document.getElementById("cancelMsg");
 
 let currentOrder = null;
 
-/* ===============================
-   NAV
-================================ */
-
 if (menuIcon && sidebar) {
   menuIcon.onclick = () => sidebar.classList.toggle("open");
 }
-if (cartBtn) cartBtn.onclick = () => location.href = "/cart.html";
-if (wishlistBtn) wishlistBtn.onclick = () => location.href = "/wishlist.html";
-
-/* ===============================
-   GET ORDER ID
-================================ */
+if (cartBtn) cartBtn.onclick = () => (location.href = "/cart.html");
+if (wishlistBtn) wishlistBtn.onclick = () => (location.href = "/wishlist.html");
 
 const params = new URLSearchParams(window.location.search);
-const orderId = params.get("order_id");   // ✅ SINGLE PARAM NAME
+const orderId = params.get("order_id");
 
 if (!orderId) {
   alert("Invalid order");
   location.href = "/orders.html";
 }
 
-/* ===============================
-   LOAD ORDER DETAILS
-================================ */
-
 async function loadOrderDetails() {
+  if (!orderId) return;
+
   try {
-    const res = await fetch(`/orders/${orderId}`, {
-      credentials: "include"
+    const res = await fetch(`/orders/${encodeURIComponent(orderId)}`, {
+      credentials: "include",
     });
+
+    if (res.status === 401) {
+      location.href = "/login.html";
+      return;
+    }
 
     if (!res.ok) {
       alert("Order not found");
@@ -54,55 +43,77 @@ async function loadOrderDetails() {
     const data = await res.json();
     currentOrder = data;
 
-    console.log("ORDER DATA:", data);
-
-    /* PRODUCT */
     document.getElementById("productImage").src = `/images/${data.image}`;
+    document.getElementById("productImage").alt = data.name;
     document.getElementById("productName").textContent = data.name;
     document.getElementById("productDesc").textContent =
       data.description || "No description available";
 
-    /* BILLING */
-    document.getElementById("billingAmount").textContent =
-      `₹${data.total_amount}`;
+    const priceEl = document.getElementById("price");
+    if (priceEl) priceEl.textContent = `₹${data.total_amount}`;
 
-    /* TRACKING */
+    document.getElementById("billingAmount").textContent = `₹${data.total_amount}`;
+
+    const addrEl = document.getElementById("address");
+    if (addrEl) {
+      const parts = [
+        data.recipient_name,
+        data.flat_line,
+        data.landmark,
+        `${data.city} - ${data.pincode}`,
+      ].filter(Boolean);
+      addrEl.textContent = parts.join(", ");
+    }
+
+    const phoneEl = document.getElementById("phone");
+    if (phoneEl) phoneEl.textContent = data.phone || "";
+
+    const statusEl = document.getElementById("status");
+    if (statusEl) statusEl.textContent = String(data.status || "pending").toUpperCase();
+
+    const dateEl = document.getElementById("date");
+    if (dateEl && data.created_at) {
+      dateEl.textContent = new Date(data.created_at).toLocaleString();
+    }
+
     setTracking(data.status);
 
-    /* VIDEO (TEXT ONLY AS PER YOUR HTML) */
     document.getElementById("video").textContent =
       data.packing_video || "Video will be uploaded soon";
 
-    /* CANCEL BUTTON */
     setupCancelButton();
-
   } catch (err) {
     console.error(err);
     alert("Failed to load order");
   }
 }
 
-/* ===============================
-   TRACKING
-================================ */
-
 function setTracking(status) {
+  const statusMap = {
+    pending: 0,
+    placed: 0,
+    packed: 1,
+    shipped: 2,
+    delivered: 3,
+  };
   const steps = ["step-placed", "step-packed", "step-shipped", "step-delivered"];
+  const normalized = String(status || "pending").toLowerCase();
 
-  let active = true;
-
-  steps.forEach(id => {
+  steps.forEach((id) => {
     const el = document.getElementById(id);
-    if (!el) return;
-
-    if (active) el.classList.add("active");
-    if (id.includes(status)) active = false;
+    if (el) el.classList.remove("active");
   });
-}
 
-/* ===============================
-   CANCEL ORDER
-================================ */
+  if (normalized === "cancelled") {
+    return;
+  }
+
+  const activeIndex = statusMap[normalized] ?? 0;
+  for (let i = 0; i <= activeIndex; i++) {
+    const el = document.getElementById(steps[i]);
+    if (el) el.classList.add("active");
+  }
+}
 
 function setupCancelButton() {
   if (!cancelBtn || !currentOrder) return;
@@ -119,15 +130,13 @@ function setupCancelButton() {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        order_id: currentOrder.order_id
-      })
+      body: JSON.stringify({ order_id: currentOrder.order_id }),
     });
 
     const result = await res.json();
 
     if (!result.success) {
-      cancelMsg.textContent = "Unable to cancel order";
+      if (cancelMsg) cancelMsg.textContent = result.message || "Unable to cancel order";
       return;
     }
 
@@ -135,9 +144,5 @@ function setupCancelButton() {
     location.href = "/orders.html";
   };
 }
-
-/* ===============================
-   INIT
-================================ */
 
 loadOrderDetails();

@@ -7,10 +7,10 @@ const shopDB = require("../config/shop-db");
    /products?page=1&limit=10&search=term&category=men
 ===================================== */
 router.get("/", (req, res) => {
-  const page = Number(req.query.page || 1);
-  const limit = Number(req.query.limit || 10);
-  const search = req.query.search || "";
-  const category = req.query.category || "";
+  const page = Math.max(1, Number(req.query.page || 1) || 1);
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit || 10) || 10));
+  const search = String(req.query.search || "").trim();
+  const category = String(req.query.category || "").trim();
   const offset = (page - 1) * limit;
 
   const params = [];
@@ -36,19 +36,21 @@ router.get("/", (req, res) => {
       price,
       original_price,
       discount_percent,
+      stock,
+      category,
       image
     FROM products
     ${where}
-    ORDER BY created_at DESC
+    ORDER BY created_at DESC, product_id DESC
     LIMIT ? OFFSET ?
     `,
     params,
     (err, rows) => {
       if (err) {
         console.error("PRODUCT FETCH ERROR:", err);
-        return res.json([]);
+        return res.status(500).json([]);
       }
-      res.json(rows);
+      res.json(rows || []);
     }
   );
 });
@@ -57,30 +59,33 @@ router.get("/", (req, res) => {
    SEARCH SUGGESTIONS
 ===================================== */
 router.get("/suggest", (req, res) => {
-  const q = req.query.q;
+  const q = String(req.query.q || "").trim();
   if (!q || q.length < 2) return res.json([]);
 
   shopDB.query(
     `
     SELECT product_id, name
     FROM products
-    WHERE name LIKE ?
+    WHERE is_active = 1 AND name LIKE ?
     ORDER BY name ASC
     LIMIT 6
     `,
     [`%${q}%`],
     (err, rows) => {
       if (err) return res.json([]);
-      res.json(rows);
+      res.json(rows || []);
     }
   );
 });
 
 /* =====================================
-   SINGLE PRODUCT
+   SINGLE PRODUCT (increments view count)
 ===================================== */
 router.get("/:id", (req, res) => {
   const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ message: "Invalid product ID" });
+  }
 
   shopDB.query(
     `
@@ -89,6 +94,11 @@ router.get("/:id", (req, res) => {
       name,
       description,
       price,
+      original_price,
+      discount_percent,
+      stock,
+      category,
+      views,
       image
     FROM products
     WHERE product_id = ?
@@ -96,9 +106,21 @@ router.get("/:id", (req, res) => {
     `,
     [id],
     (err, rows) => {
-      if (err || rows.length === 0) {
+      if (err) {
+        console.error("SINGLE PRODUCT ERROR:", err);
+        return res.status(500).json({});
+      }
+      if (!rows || rows.length === 0) {
         return res.status(404).json({});
       }
+
+      // Track view count for admin analytics (fire-and-forget)
+      shopDB.query(
+        "UPDATE products SET views = views + 1 WHERE product_id = ?",
+        [id],
+        () => {}
+      );
+
       res.json(rows[0]);
     }
   );

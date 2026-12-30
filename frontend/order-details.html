@@ -8,100 +8,60 @@
 <body>
 
 <header class="navbar">
+  <div class="nav-left">
+    <span style="cursor:pointer" onclick="location.href='/orders.html'">⬅ Orders</span>
+  </div>
   <div class="nav-center">
     <span class="brand-name">—— Order Details ——</span>
   </div>
+  <div class="nav-right">
+    <span id="wishlistBtn">❤️</span>
+    <span id="cartBtn">🛒</span>
+  </div>
 </header>
 
-<main class="content">
-
-  <!-- TOP SECTION -->
+<main class="content" style="max-width:960px; margin:80px auto; background:#fff; padding:28px; border-radius:12px;">
   <div class="order-top">
-
-    <!-- LEFT: PRODUCT IMAGE -->
     <div class="product-image">
-      <img id="productImage">
+      <img id="productImage" alt="Product" style="max-width:260px; border-radius:10px;">
     </div>
 
-    <!-- RIGHT: PRODUCT + BILLING -->
-    <div class="product-info">
+    <div class="product-info" style="margin-top:0; text-align:left;">
       <h2 id="productName"></h2>
       <p id="productDesc"></p>
       <h3 id="price"></h3>
+      <p><strong>Status:</strong> <span id="status"></span></p>
+      <p><strong>Ordered On:</strong> <span id="date"></span></p>
+      <p><strong>Delivery Address:</strong> <span id="address"></span></p>
+      <p><strong>Phone:</strong> <span id="phone"></span></p>
 
       <div class="billing-box">
-  <h3>Billing</h3>
-  <p>
-    <strong>Product Cost:</strong>
-    <span id="billingAmount"></span>
-  </p>
-  <button id="cancelOrderBtn" >
-  Cancel Order
-</button>
-<p id="cancelMsg"></p>
-
-</div>
-
+        <h3>Billing</h3>
+        <p><strong>Total Paid (COD):</strong> <span id="billingAmount"></span></p>
+        <button id="cancelOrderBtn">Cancel Order</button>
+        <p id="cancelMsg"></p>
+      </div>
     </div>
-
   </div>
 
-  <!-- BOTTOM SECTION -->
   <div class="order-bottom">
+    <div class="tracking-card">
+      <h3>Order Tracking</h3>
+      <ul class="tracking-steps">
+        <li id="step-placed">Order Placed</li>
+        <li id="step-packed">Packed</li>
+        <li id="step-shipped">Shipped</li>
+        <li id="step-delivered">Delivered</li>
+      </ul>
+    </div>
 
-    <!-- LEFT: TRACKING -->
- <div class="tracking-card">
-  <h3>Order Tracking</h3>
-
-  <ul class="tracking-steps">
-    <li id="step-placed">Order Placed</li>
-    <li id="step-packed">Packed</li>
-    <li id="step-shipped">Shipped</li>
-    <li id="step-delivered">Delivered</li>
-  </ul>
-</div>
-
-
-    <!-- RIGHT: VIDEO -->
     <div class="packing-video">
       <h4>Packing Video</h4>
       <p id="video"></p>
     </div>
-
   </div>
-
 </main>
 
-<script>
-const orderId = new URLSearchParams(location.search).get("order_id");
-
-async function loadOrder() {
-  const res = await fetch(`/orders/${orderId}`, {
-    credentials: "include"
-  });
-
-  const o = await res.json();
-
-  document.getElementById("productImage").src = "/images/" + o.image;
-  document.getElementById("productName").textContent = o.name;
-  document.getElementById("productDesc").textContent = o.description;
-  document.getElementById("price").textContent = "₹" + o.total_amount;
-
-  document.getElementById("address").textContent =
-    `${o.recipient_name}, ${o.flat_line}, ${o.city} - ${o.pincode}`;
-
-  document.getElementById("phone").textContent = "📞 " + o.phone;
-  document.getElementById("status").textContent = o.status;
-  document.getElementById("date").textContent =
-    new Date(o.created_at).toLocaleString();
-
-  document.getElementById("video").textContent =
-    o.packing_video || "Video will be uploaded soon";
-}
-
-loadOrder();
-</script>
-<script type="module" src="./src/order-details.js"></script>
-
+<script type="module" src="/src/order-details.js"></script>
 </body>
 </html>

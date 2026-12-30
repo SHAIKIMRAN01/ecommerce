@@ -1,18 +1,25 @@
 /* ================= STATS ================= */
 async function loadStats() {
   const res = await fetch("/admin/stats", { credentials: "include" });
+  if (!res.ok) {
+    alert("Admin login required");
+    location.href = "/login.html";
+    return;
+  }
   const data = await res.json();
 
   document.getElementById("revenue").textContent = `₹${data.totalRevenue}`;
   document.getElementById("orders").textContent = data.totalOrders;
 
+  const daily = Array.isArray(data.revenueByDay) ? data.revenueByDay : [];
+
   new Chart(document.getElementById("revenueChart"), {
     type: "line",
     data: {
-      labels: data.revenueByDay.map(r => r.date),
+      labels: daily.map(r => r.date),
       datasets: [{
         label: "Revenue",
-        data: data.revenueByDay.map(r => r.amount),
+        data: daily.map(r => r.amount),
         borderColor: "#ffffff",
         tension: 0.3
       }]
