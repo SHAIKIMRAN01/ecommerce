@@ -78,8 +78,23 @@ async function loadOrderDetails() {
 
     setTracking(data.status);
 
-    document.getElementById("video").textContent =
-      data.packing_video || "Video will be uploaded soon";
+    const videoEl = document.getElementById("video");
+    if (videoEl) {
+      videoEl.innerHTML = "";
+      const videoName = data.packing_video ? String(data.packing_video).trim() : "";
+      if (!videoName) {
+        videoEl.textContent = "Video will be uploaded soon";
+      } else if (/\.(mp4|webm|ogg|mov|m4v|avi|mkv)$/i.test(videoName)) {
+        const player = document.createElement("video");
+        player.controls = true;
+        player.preload = "metadata";
+        player.className = "packing-video-player";
+        player.src = `/videos/${encodeURIComponent(videoName)}`;
+        videoEl.appendChild(player);
+      } else {
+        videoEl.textContent = videoName;
+      }
+    }
 
     setupCancelButton();
   } catch (err) {

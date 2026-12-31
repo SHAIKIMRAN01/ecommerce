@@ -1,4 +1,7 @@
 const express = require("express");
+const fs = require("fs");
+const path = require("path");
+const multer = require("multer");
 const router = express.Router();
 const shopDB = require("../config/shop-db");
 const env = require("../config/env");
@@ -6,6 +9,49 @@ const sessionAuth = require("../middleware/sessionAuth");
 const adminOnly = require("../middleware/adminOnly");
 
 const VALID_STATUSES = ["pending", "packed", "shipped", "delivered", "cancelled"];
+const ALLOWED_VIDEO_EXTS = [".mp4", ".webm", ".ogg", ".mov", ".m4v", ".avi", ".mkv"];
+const VIDEOS_DIR = path.resolve(__dirname, "..", "..", "frontend", "videos");
+
+const videoStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    try {
+      fs.mkdirSync(VIDEOS_DIR, { recursive: true });
+      cb(null, VIDEOS_DIR);
+    } catch (err) {
+      cb(err);
+    }
+  },
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    const safeExt = ALLOWED_VIDEO_EXTS.includes(ext) ? ext : ".mp4";
+    const uniqueName = `vid-${Date.now()}-${Math.round(Math.random() * 1e6)}${safeExt}`;
+    cb(null, uniqueName);
+  },
+});
+
+const uploadVideo = multer({
+  storage: videoStorage,
+  limits: { fileSize: 100 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    if (!ALLOWED_VIDEO_EXTS.includes(ext)) {
+      return cb(
+        new Error(
+          "Only video files (.mp4, .webm, .ogg, .mov, .m4v, .avi, .mkv) are allowed"
+        )
+      );
+    }
+    if (file.mimetype && !file.mimetype.startsWith("video/") && file.mimetype !== "application/octet-stream") {
+      return cb(new Error("Invalid video file type"));
+    }
+    cb(null, true);
+  },
+});
+
+function removeFileQuietly(filePath) {
+  if (!filePath) return;
+  fs.unlink(filePath, () => {});
+}
 
 /* =====================================================
    BUY NOW
@@ -189,34 +235,79 @@ router.post("/admin/orders/update", adminOnly, (req, res) => {
       if (!result || result.affectedRows === 0) {
         return res.status(404).json({ success: false, message: "Order not found" });
       }
-      res.json({ success: true });
+      res.json({
+        success: true,
+        order_id: orderId,
+        status,
+        message: `Order #${orderId} status updated to ${status}`,
+      });
     }
   );
 });
 
 /* =====================================================
-   ADMIN: UPDATE PACKING VIDEO
+   ADMIN: UPDATE PACKING VIDEO (supports multipart upload OR JSON filename)
 ===================================================== */
-router.post("/admin/orders/video", adminOnly, (req, res) => {
-  const orderId = Number(req.body && req.body.order_id);
-  const packing_video = req.body ? req.body.packing_video : "";
-
-  if (!Number.isInteger(orderId) || orderId <= 0) {
-    return res.status(400).json({ success: false, message: "Invalid order ID" });
-  }
-
-  shopDB.query(
-    "UPDATE orders SET packing_video=? WHERE id=?",
-    [packing_video || null, orderId],
-    (err) => {
-      if (err) {
-        console.error("ORDER VIDEO UPDATE ERROR:", err);
-        return res.status(500).json({ success: false });
-      }
-      res.json({ success: true });
+router.post(
+  "/admin/orders/video",
+  adminOnly,
+  (req, res, next) => {
+    const contentType = req.headers["content-type"] || "";
+    if (contentType.includes("multipart/form-data")) {
+      return uploadVideo.single("video")(req, res, (err) => {
+        if (err) {
+          return res.status(400).json({ success: false, message: err.message });
+        }
+        next();
+      });
     }
-  );
-});
+    next();
+  },
+  (req, res) => {
+    const orderId = Number(req.body && req.body.order_id);
+    const isMultipart = (req.headers["content-type"] || "").includes("multipart/form-data");
+
+    if (!Number.isInteger(orderId) || orderId <= 0) {
+      if (req.file) removeFileQuietly(req.file.path);
+      return res.status(400).json({ success: false, message: "Invalid order ID" });
+    }
+
+    if (isMultipart && !req.file) {
+      return res.status(400).json({ success: false, message: "Please select a video file" });
+    }
+
+    const packing_video = req.file
+      ? req.file.filename
+      : req.body && typeof req.body.packing_video === "string"
+        ? req.body.packing_video.trim()
+        : "";
+
+    shopDB.query(
+      "UPDATE orders SET packing_video=? WHERE id=?",
+      [packing_video || null, orderId],
+      (err, result) => {
+        if (err) {
+          if (req.file) removeFileQuietly(req.file.path);
+          console.error("ORDER VIDEO UPDATE ERROR:", err);
+          return res.status(500).json({ success: false, message: "Failed to save video" });
+        }
+        if (!result || result.affectedRows === 0) {
+          if (req.file) removeFileQuietly(req.file.path);
+          return res.status(404).json({ success: false, message: "Order not found" });
+        }
+        res.json({
+          success: true,
+          order_id: orderId,
+          packing_video: packing_video || null,
+          video_url: packing_video ? `/videos/${encodeURIComponent(packing_video)}` : null,
+          message: packing_video
+            ? `Packing video updated for Order #${orderId}`
+            : `Packing video cleared for Order #${orderId}`,
+        });
+      }
+    );
+  }
+);
 
 /* =====================================================
    USER: CANCEL ORDER (only if status = pending)

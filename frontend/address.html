@@ -3,41 +3,79 @@
 <head>
   <meta charset="UTF-8">
   <title>Select Address | Trendy Finds</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="/css/style.css">
 </head>
-<body>
+<body class="address-page">
 
-<header class="navbar">
-  <div class="nav-left">
-    <span style="cursor:pointer" onclick="history.back()">⬅ Back</span>
+<header class="address-header">
+  <div class="address-brand">
+    <span class="address-back-btn" onclick="history.back()" title="Back">⬅</span>
+    <span>Trendy Finds</span>
   </div>
-  <div class="nav-center">
-    <span class="brand-name">Select Delivery Address</span>
+  <div class="address-header-title">Select Delivery Address</div>
+  <div class="address-header-icons">
+    <span onclick="location.href='/cart.html'" title="Cart">🛒</span>
+    <span onclick="location.href='/orders.html'" title="Orders">📦</span>
   </div>
 </header>
 
-<main class="content" style="max-width:720px; margin:80px auto; background:#fff; padding:28px; border-radius:12px;">
-  <section id="savedSection">
-    <h3>Saved Addresses</h3>
-    <div id="addressList"></div>
+<main class="address-container">
+  <div class="checkout-steps" aria-label="Checkout progress">
+    <span class="step done">✓ Cart</span>
+    <span class="step-divider"></span>
+    <span class="step active">2. Delivery Address</span>
+    <span class="step-divider"></span>
+    <span class="step">3. Order Placed</span>
+  </div>
+
+  <section id="savedSection" class="address-panel">
+    <div class="address-section-header">
+      <h3>Saved Addresses</h3>
+      <span id="addressCount" class="address-count"></span>
+    </div>
+    <div id="addressList" class="address-list"></div>
+    <div class="address-confirm-row">
+      <button id="confirmOrderBtn" class="address-primary-btn">
+        Confirm &amp; Place Order
+      </button>
+    </div>
   </section>
 
-  <button id="confirmOrderBtn" class="buy-btn" style="margin-top:16px; padding:12px 24px; cursor:pointer;">
-    Confirm &amp; Place Order
-  </button>
+  <section class="address-panel">
+    <div class="address-section-header">
+      <h3>Add New Address</h3>
+      <span class="address-hint">Enter delivery details for your order</span>
+    </div>
 
-  <hr style="margin:24px 0;">
-
-  <section>
-    <h3>Add New Address</h3>
-    <div style="display:grid; gap:10px; max-width:460px;">
-      <input id="recipient_name" placeholder="Recipient Name">
-      <input id="phone" placeholder="Phone Number">
-      <input id="flat_line" placeholder="Flat / Street">
-      <input id="landmark" placeholder="Landmark (optional)">
-      <input id="city" placeholder="City">
-      <input id="pincode" placeholder="Pincode">
-      <button id="saveAddressBtn" style="padding:10px 18px; cursor:pointer;">Save Address</button>
+    <div class="address-form-grid">
+      <div class="address-field">
+        <label for="recipient_name">Recipient Name *</label>
+        <input id="recipient_name" type="text" placeholder="Full name">
+      </div>
+      <div class="address-field">
+        <label for="phone">Phone Number *</label>
+        <input id="phone" type="tel" placeholder="10-digit mobile number">
+      </div>
+      <div class="address-field full-width">
+        <label for="flat_line">Flat / House No. / Street *</label>
+        <input id="flat_line" type="text" placeholder="House no., building, street, area">
+      </div>
+      <div class="address-field">
+        <label for="landmark">Landmark (optional)</label>
+        <input id="landmark" type="text" placeholder="Nearby landmark">
+      </div>
+      <div class="address-field">
+        <label for="city">City *</label>
+        <input id="city" type="text" placeholder="City">
+      </div>
+      <div class="address-field">
+        <label for="pincode">Pincode *</label>
+        <input id="pincode" type="text" placeholder="6-digit pincode">
+      </div>
+      <div class="address-form-actions full-width">
+        <button id="saveAddressBtn" class="address-secondary-btn">Save Address</button>
+      </div>
     </div>
   </section>
 </main>
@@ -45,9 +83,28 @@
 <script type="module">
   const savedSection = document.getElementById("savedSection");
   const addressList = document.getElementById("addressList");
+  const addressCount = document.getElementById("addressCount");
   const confirmBtn = document.getElementById("confirmOrderBtn");
 
   let selectedAddressId = localStorage.getItem("selected_address_id");
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function updateSelectedHighlight() {
+    addressList.querySelectorAll(".address-card").forEach((card) => {
+      const isSelected = String(card.dataset.id) === String(selectedAddressId);
+      card.classList.toggle("selected", isSelected);
+      const radio = card.querySelector("input[type='radio']");
+      if (radio) radio.checked = isSelected;
+    });
+  }
 
   async function loadAddresses() {
     const res = await fetch("/address/list", { credentials: "include" });
@@ -62,30 +119,43 @@
 
     if (!addresses.length) {
       savedSection.style.display = "none";
+      if (addressCount) addressCount.textContent = "";
       return;
     }
 
     savedSection.style.display = "block";
+    if (addressCount) {
+      addressCount.textContent = `${addresses.length} saved`;
+    }
 
     addresses.forEach((addr) => {
       const div = document.createElement("div");
-      div.className = "address-card";
       const isSelected = String(addr.id) === String(selectedAddressId);
+      div.className = `address-card${isSelected ? " selected" : ""}`;
+      div.dataset.id = addr.id;
+
+      const street = escapeHtml(addr.flat_line);
+      const landmark = addr.landmark ? `, ${escapeHtml(addr.landmark)}` : "";
 
       div.innerHTML = `
-        <label style="display:block; cursor:pointer;">
+        <label class="address-card-label">
           <input type="radio" name="address" ${isSelected ? "checked" : ""}>
-          <strong>${addr.recipient_name}</strong><br>
-          ${addr.flat_line}${addr.landmark ? ", " + addr.landmark : ""}<br>
-          ${addr.city} - ${addr.pincode}<br>
-          Phone: ${addr.phone}
+          <div class="address-card-body">
+            <div class="address-card-name">${escapeHtml(addr.recipient_name)}</div>
+            <div class="address-card-line">${street}${landmark}</div>
+            <div class="address-card-line">${escapeHtml(addr.city)} - ${escapeHtml(addr.pincode)}</div>
+            <div class="address-card-phone">Phone: ${escapeHtml(addr.phone)}</div>
+          </div>
         </label>
-        <button class="delete-addr-btn" style="margin-top:8px; cursor:pointer;">Delete</button>
+        <div class="address-card-footer">
+          <button type="button" class="delete-addr-btn">Delete</button>
+        </div>
       `;
 
       div.querySelector("label").onclick = () => {
         selectedAddressId = addr.id;
         localStorage.setItem("selected_address_id", addr.id);
+        updateSelectedHighlight();
       };
 
       div.querySelector(".delete-addr-btn").onclick = async (e) => {

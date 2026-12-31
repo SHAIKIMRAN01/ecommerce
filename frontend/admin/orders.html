@@ -44,24 +44,29 @@
       <p id="loading">Loading orders...</p>
 
       <!-- ✅ TABLE STRUCTURE REQUIRED BY JS -->
-      <table class="data-table" id="ordersTable">
-        <thead>
-          <tr>
-            <th>Order ID</th>
-            <th>User</th>
-            <th>Product</th>
-            <th>Total</th>
-            <th>Status</th>
-            <th>Date</th>
-<th>Video</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
+      <div class="table-wrapper">
+        <table class="data-table" id="ordersTable">
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>User</th>
+              <th>Product</th>
+              <th>Total</th>
+              <th>Status</th>
+              <th>Date</th>
+              <th>Video</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
 
     </div>
   </main>
 </div>
+
+<!-- Popup Toast Notifications -->
+<div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
 <script src="/admin/orders.js"></script>
 </body>

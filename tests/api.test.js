@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const fs = require("node:fs");
 const http = require("node:http");
 const bcrypt = require("bcrypt");
 
@@ -897,4 +898,129 @@ test("Wishlist alerts and Admin role-protected endpoints", async () => {
   const top = await req("/admin/top-products", { cookie: adminCookie });
   assert.equal(top.status, 200);
   assert.ok(top.data.length > 0);
+});
+
+test("Admin order status update and packing video upload", async () => {
+  const userLogin = await req("/login", {
+    method: "POST",
+    body: { email: "user@trendyfinds.com", password: "User@123" },
+  });
+  const userCookie = userLogin.cookie;
+
+  const addr = await req("/address/save", {
+    method: "POST",
+    cookie: userCookie,
+    body: {
+      recipient_name: "Video Test User",
+      phone: "9888888888",
+      flat_line: "42 Park Rd",
+      city: "Hyderabad",
+      pincode: "500002",
+    },
+  });
+  const order = await req("/orders/buy", {
+    method: "POST",
+    cookie: userCookie,
+    body: { product_id: 1, address_id: addr.data.id },
+  });
+  assert.equal(order.data.success, true);
+  const orderId = order.data.order_id;
+
+  // Non-admin blocked
+  assert.equal(
+    (
+      await req("/orders/admin/orders/update", {
+        method: "POST",
+        cookie: userCookie,
+        body: { order_id: orderId, status: "shipped" },
+      })
+    ).status,
+    403
+  );
+  assert.equal(
+    (
+      await req("/orders/admin/orders/video", {
+        method: "POST",
+        cookie: userCookie,
+        body: { order_id: orderId, packing_video: "test.mp4" },
+      })
+    ).status,
+    403
+  );
+
+  // Admin login
+  const adminLogin = await req("/login", {
+    method: "POST",
+    body: { email: "admin@trendyfinds.com", password: "Admin@123" },
+  });
+  const adminCookie = adminLogin.cookie;
+
+  // Status update returns confirmation message for popup notification
+  const statusRes = await req("/orders/admin/orders/update", {
+    method: "POST",
+    cookie: adminCookie,
+    body: { order_id: orderId, status: "shipped" },
+  });
+  assert.equal(statusRes.status, 200);
+  assert.equal(statusRes.data.success, true);
+  assert.equal(statusRes.data.status, "shipped");
+  assert.match(statusRes.data.message, /shipped/i);
+
+  // Reject invalid non-video file upload
+  const badForm = new FormData();
+  badForm.append("order_id", String(orderId));
+  badForm.append("video", new Blob(["not a video"], { type: "text/plain" }), "notes.txt");
+  const badUpload = await fetch(baseUrl + "/orders/admin/orders/video", {
+    method: "POST",
+    headers: { Cookie: adminCookie },
+    body: badForm,
+  });
+  assert.equal(badUpload.status, 400);
+
+  // Upload valid video file via multipart/form-data
+  const goodForm = new FormData();
+  goodForm.append("order_id", String(orderId));
+  goodForm.append("video", new Blob(["fake-mp4-bytes"], { type: "video/mp4" }), "packing.mp4");
+  const uploadRes = await fetch(baseUrl + "/orders/admin/orders/video", {
+    method: "POST",
+    headers: { Cookie: adminCookie },
+    body: goodForm,
+  });
+  const uploadData = await uploadRes.json();
+  assert.equal(uploadRes.status, 200);
+  assert.equal(uploadData.success, true);
+  assert.ok(uploadData.packing_video.endsWith(".mp4"));
+  assert.equal(uploadData.video_url, `/videos/${uploadData.packing_video}`);
+
+  const savedPath = path.resolve(
+    __dirname,
+    "..",
+    "frontend",
+    "videos",
+    uploadData.packing_video
+  );
+  try {
+    assert.ok(fs.existsSync(savedPath), "Uploaded video file must exist on disk");
+    const servedRes = await fetch(baseUrl + uploadData.video_url);
+    assert.equal(servedRes.status, 200);
+  } finally {
+    if (fs.existsSync(savedPath)) fs.unlinkSync(savedPath);
+  }
+
+  // JSON update still supported
+  const jsonRes = await req("/orders/admin/orders/video", {
+    method: "POST",
+    cookie: adminCookie,
+    body: { order_id: orderId, packing_video: "legacy-clip.mp4" },
+  });
+  assert.equal(jsonRes.status, 200);
+  assert.equal(jsonRes.data.packing_video, "legacy-clip.mp4");
+
+  // Invalid order ID returns 400
+  const invalidIdRes = await req("/orders/admin/orders/video", {
+    method: "POST",
+    cookie: adminCookie,
+    body: { order_id: "bad", packing_video: "clip.mp4" },
+  });
+  assert.equal(invalidIdRes.status, 400);
 });

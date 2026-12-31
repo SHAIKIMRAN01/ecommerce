@@ -73,6 +73,7 @@ const FRONTEND_PATH = path.resolve(__dirname, "..", "frontend");
 app.use(express.static(FRONTEND_PATH));
 app.use("/src", express.static(path.join(FRONTEND_PATH, "src")));
 app.use("/images", express.static(path.join(FRONTEND_PATH, "images")));
+app.use("/videos", express.static(path.join(FRONTEND_PATH, "videos")));
 app.use("/css", express.static(path.join(FRONTEND_PATH, "css")));
 
 /* ===== ROOT ===== */
